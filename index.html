@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIMP-Lensfun for GIMP 3: lens correction with the lensfun database</title>
+<meta name="description" content="A GIMP 3 plug-in and GEGL filter that corrects distortion, colour fringes (transversal chromatic aberration) and vignetting of photos, using the lensfun database of cameras and lenses. The GIMP 3 port of Sebastian Kraft's GimpLensfun.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GIMP-Lensfun for GIMP 3">
+<meta property="og:description" content="Corrects distortion, colour fringes and vignetting with the lensfun database of cameras and lenses. Plug-in and editable GEGL filter for GIMP 3.">
+<meta property="og:url" content="https://sandbranch.github.io/gimp-lensfun/">
+<meta property="og:image" content="https://sandbranch.github.io/gimp-lensfun/img/grid-corrected.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="800">
+<meta property="og:image:alt" content="A square test grid after lens correction: its straight lines are bent outwards towards the edges.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="sheet">
+
+<header id="top">
+  <p class="chart-label">Test chart No. 0.3.0 &middot; for GIMP 3</p>
+  <h1>GIMP-Lensfun</h1>
+  <p class="lede">A GIMP plug-in that corrects the <b>distortion</b>, the
+  transversal <b>chromatic aberration</b> (colour fringes) and the
+  <b>vignetting</b> of photos, using the
+  <a href="https://lensfun.github.io/">lensfun</a> database of cameras and lenses.</p>
+  <p class="port-note">This is the GIMP 3 version of
+  <a href="https://github.com/seebk/GIMP-Lensfun">GimpLensfun</a> by
+  <a href="https://seebk.github.io/GIMP-Lensfun/">Sebastian Kraft</a>, whose
+  last release was for GIMP 2.x. The port is kept by
+  <a href="https://github.com/sandbranch">sandbranch</a>.</p>
+  <nav>
+    <a href="#what">What it does</a>
+    <a href="#using">Using it</a>
+    <a href="#filter">Editable filter</a>
+    <a href="#get">Getting it</a>
+    <a href="#database">Lens database</a>
+    <a href="#history">History</a>
+    <a href="#credits">Credits</a>
+    <a href="https://github.com/sandbranch/gimp-lensfun">Source</a>
+  </nav>
+</header>
+
+<main>
+
+<section id="what">
+<h2><span class="oc" aria-hidden="true"></span>What it does</h2>
+
+<p>Every lens bends straight lines a little, darkens the corners and
+splits colours at the edges. Lensfun knows by how much, for each
+camera and lens it has been calibrated for. GIMP-Lensfun reads the
+camera, the lens, the focal length and the aperture from the Exif data of
+the image and undoes it.</p>
+
+<figure class="wipe" id="gridwipe">
+  <div class="wipe-frame">
+    <img src="img/grid-corrected.png" width="1200" height="800" alt="The test grid after the correction: the lines curve outwards towards the edges.">
+    <div class="wipe-top">
+      <img src="img/grid-straight.png" width="1200" height="800" alt="The straight test grid, before the correction.">
+    </div>
+    <div class="wipe-line" aria-hidden="true"></div>
+  </div>
+  <label class="wipe-control">
+    <span>straight grid</span>
+    <input type="range" min="0" max="100" value="50" aria-label="Move the split between the straight grid and the corrected grid">
+    <span>corrected</span>
+  </label>
+  <figcaption>The straight test grid of <code>tests/compare.sh</code>
+  (left of the line) and the same grid corrected for a Nikon D90 with the
+  Nikkor AF-S 18-105mm f/3.5-5.6G DX ED VR at 18 mm (right). The correction
+  bends lines the opposite way to the lens, so on a real photo from that
+  lens they come out straight. The cyan dot marks the optical centre: the
+  middle of the layer.</figcaption>
+</figure>
+
+<figure class="swap" id="beach">
+  <button type="button" class="swap-frame" aria-pressed="false" aria-label="Show the photo after the correction">
+    <img class="before" src="img/dscf0142-before.jpg" width="338" height="450" alt="Beach photo before correction: the horizon curves.">
+    <img class="after" src="img/dscf0142-after.jpg" width="338" height="450" alt="The same beach photo after correction: the horizon is straight.">
+  </button>
+  <figcaption>
+  <p><b>Hover or tap the photo.</b> Taken with a Fuji F200EXR compact
+  in its wide angle position: the distortion is clearly visible at the
+  curved horizon.</p>
+  <p class="credit">Example photo and caption from
+  <a href="https://seebk.github.io/GIMP-Lensfun/">Sebastian Kraft's
+  GimpLensfun page</a>, where it has shown the plug-in since 2010 in the
+  same way, with the mouse over the image.</p>
+  </figcaption>
+</figure>
+
+<p>Images of any precision (8 and 16 bit, floating point), RGB and
+grayscale, with or without alpha, are corrected in linear light at full
+precision.</p>
+</section>
+
+<section id="using">
+<h2><span class="oc" aria-hidden="true"></span>Using it</h2>
+
+<p class="menu">Filters &rsaquo; Enhance &rsaquo; Lens Correction (Lensfun)...</p>
+
+<p>The camera, the lens, the focal length and the aperture are read from
+the Exif data of the image and can be changed in the dialog. The preview
+shows the whole layer corrected. Only the corrections the lens is
+calibrated for can be switched on. <i>Target geometry</i> converts the
+projection, for example a fisheye photo to a normal (rectilinear)
+perspective.</p>
+
+<ul class="notes">
+<li>The whole layer is taken as the photo, with the optical centre in
+its middle; a selection only limits where the result is applied.</li>
+<li>When the Exif data name a lens that the database does not know, or
+no lens at all, choose the lens yourself: the plug-in only picks one by
+itself for cameras with a fixed lens.</li>
+<li>The pixels of a layer group cannot be changed; keep the correction
+as an editable filter there.</li>
+</ul>
+</section>
+
+<section id="filter">
+<h2><span class="oc" aria-hidden="true"></span>As an editable filter</h2>
+
+<p>The correction also exists as a GEGL operation,
+<code>lensfun:correct</code>, which GIMP keeps on the layer as a
+non-destructive filter: its settings can be changed later, with live
+preview.</p>
+
+<p>The easiest way to add it is <i>Keep as an editable filter</i> in the
+plug-in's dialog: the plug-in fills in the camera and lens from the Exif
+data and adds the filter instead of changing the pixels. The filter can
+also be added directly, from</p>
+
+<p class="menu">Filters &rsaquo; Enhance &rsaquo; Lens Correction (Lensfun Filter)...</p>
+
+<p>with the camera maker, camera and lens typed as they are in the
+database (it cannot read Exif data itself).</p>
+
+<p>From scripts, the procedure <code>plug-in-lensfun</code> takes the
+camera maker, camera model, lens model, focal length and aperture (empty
+or 0 to use the Exif data), the subject distance, which corrections to
+apply, the target geometry and the interpolation, and
+<code>as-filter</code> to add the filter.</p>
+</section>
+
+<section id="get">
+<h2><span class="oc" aria-hidden="true"></span>Getting it</h2>
+
+<div class="status">
+  <p><b>Release 0.3.0 is being prepared</b> (a Linux x86_64 build for
+  the native GIMP 3.2). Until it is published on the
+  <a href="https://github.com/sandbranch/gimp-lensfun/releases">releases
+  page</a>, build it from source as below.</p>
+</div>
+
+<h3>Needs</h3>
+<ul class="notes">
+<li>the native GIMP 3 with its development files (not the Flatpak or Snap)</li>
+<li>meson, ninja and a C++ compiler</li>
+<li>the lensfun 0.3 development files, or CMake and git to build lensfun
+0.3.4 from source, which then happens by itself</li>
+</ul>
+
+<p>On Debian and Ubuntu:</p>
+<pre><code>sudo apt install gimp libgimp-3.0-dev meson ninja-build g++ liblensfun-dev</code></pre>
+<p>(or <code>cmake git</code> instead of <code>liblensfun-dev</code>). Then:</p>
+<pre><code>git clone https://github.com/sandbranch/gimp-lensfun.git
+cd gimp-lensfun
+meson setup build -Dplugindir=$HOME/.config/GIMP/3.2/plug-ins \
+  -Dmoduledir=$HOME/.local/share/gegl-0.4/plug-ins
+ninja -C build install</code></pre>
+<p>Restart GIMP after installing.</p>
+
+<ul class="notes">
+<li><code>-Dmoduledir</code> is where GEGL loads operations from; the
+filter's copy of the database goes into <code>lensfun-db</code> next to
+that folder, and the filter finds it by the path given at build time, so
+build again after moving the folders.</li>
+<li><code>-Dgegl_op=disabled</code> builds only the plug-in.</li>
+<li>Lensfun 0.3.4 is built from source and linked in when the system has
+no lensfun 0.3 (<code>-Dbundled_lensfun=enabled</code> forces it). Its
+database is then installed with the plug-in;
+<code>-Dlensfun_db=&lt;folder&gt;</code> installs another one.</li>
+<li>Or build with <a href="https://github.com/sandbranch/gimp-devtools">gimp-devtools</a>,
+which finds the folders of the GIMP it builds for (see the
+<a href="https://github.com/sandbranch/gimp-lensfun#readme">README</a>).</li>
+</ul>
+
+<p><code>tests/run.sh</code> runs all tests without a display or the
+network: the unit tests, <code>lensfun:correct</code> in GEGL alone, and
+GIMP without a window in a throwaway profile.</p>
+
+<p>For GIMP 2.x, use Sebastian Kraft's
+<a href="https://github.com/seebk/GIMP-Lensfun/releases/tag/0.2.4">0.2.4</a>.</p>
+</section>
+
+<section id="database">
+<h2><span class="oc" aria-hidden="true"></span>The lens database</h2>
+
+<p>Whether your camera and lens are supported depends on the lensfun
+database: see the <a href="https://lensfun.github.io/lenslist/">list of
+supported lenses</a>. If yours is missing, it can be measured;
+the lensfun site has a
+<a href="https://lensfun.github.io/calibration/">calibration guide</a>.</p>
+
+<p>When lensfun is built in, the plug-in installs the lensfun database
+next to itself, and the filter a copy in
+<code>~/.local/share/gegl-0.4/lensfun-db</code>. Built against the
+system's lensfun, both use the database of the lensfun library
+(<code>/usr/share/lensfun</code>).</p>
+
+<p>Either way, a newer database is used when there is one: run
+<code>lensfun-update-data</code> (on Debian and Ubuntu in the package
+<code>liblensfun-bin</code>), or download one into
+<code>~/.local/share/lensfun/updates/version_1</code>. The database is
+updated daily at
+<a href="https://lensfun.github.io/db/version_1.tar.bz2">lensfun.github.io/db/version_1.tar.bz2</a>.</p>
+</section>
+
+<section id="history">
+<h2><span class="oc" aria-hidden="true"></span>History</h2>
+
+<p>From the news on Sebastian Kraft's original page, then the port.</p>
+
+<ol class="log">
+<li><time>2010-12-03</time> <b>v0.1</b>, the first beta release.</li>
+<li><time>2011-01-07</time> <b>v0.1.1</b>: fixed a crash on Exif data
+from unknown cameras; option to scale the image without black borders.</li>
+<li><time>2011-09-20</time> <b>v0.2</b>: code cleanups for stability,
+bilinear instead of nearest neighbour interpolation, vignetting and CA
+correction.</li>
+<li><time>2011-11-10</time> <b>v0.2.1</b>: a complete Windows package;
+processing in parallel on multi core processors with OpenMP.</li>
+<li><time>2012-02-02</time> The sources move to
+<a href="https://github.com/seebk/GIMP-Lensfun">GitHub</a>.</li>
+<li><time>2012-07-21</time> <b>v0.2.2</b>: Lanczos interpolation for
+sharper results; settings are kept when there is no Exif data.</li>
+<li><time>2013-05-04</time> <b>v0.2.3</b>: small fixes, TCA correction
+works again, an experimental installer for GIMP 2.8 on Windows.</li>
+<li><time>2015-11-15</time> <b>v0.2.4</b>: basic non-interactive mode,
+no crash when the camera or lens is not in the database, makers outside
+the built-in list.</li>
+<li class="now"><time>2026</time> <b>0.3.0</b>, the GIMP 3 port (release coming): the
+editable filter <code>lensfun:correct</code>, any image precision in
+linear light, Exif data from the image's metadata through GExiv2, all
+makers of the database, a preview of the whole layer, target geometry,
+and fixes for vignetting across threads, selections that moved the
+optical centre, and a dark border from Lanczos. The full list is in
+<a href="https://github.com/sandbranch/gimp-lensfun/blob/gimp3/CHANGES.txt">CHANGES.txt</a>.</li>
+</ol>
+
+<figure class="old-shot">
+  <img src="img/gimplensfun-0.2-dialog.png" width="481" height="391" alt="The GimpLensfun dialog in GIMP 2: maker Canon, camera EOS 450D, lens Canon EF 70-200mm f/2.8L IS USM, focal length 73, aperture 5.6, with checkboxes for scale to fit, distortion, vignetting and chromatic aberration.">
+  <figcaption>The dialog as it looked in GIMP 2 (0.2.x). Screenshot
+  from Sebastian Kraft's GimpLensfun page.</figcaption>
+</figure>
+</section>
+
+<section id="credits">
+<h2><span class="oc" aria-hidden="true"></span>Credits and license</h2>
+
+<ul class="notes">
+<li><b>Sebastian Kraft</b> wrote GimpLensfun (2010 onwards):
+<a href="https://github.com/seebk/GIMP-Lensfun">github.com/seebk/GIMP-Lensfun</a>,
+<a href="https://seebk.github.io/GIMP-Lensfun/">project page</a>. Patches to it
+came from anyc, Graham White, Matthias Vogelgesang, Mat Tivey, Neil Mayhew
+and hasufell.</li>
+<li>The lookup table code comes from RawTherapee, by Jan Rinze
+Peterzon.</li>
+<li><a href="https://lensfun.github.io/">Lensfun</a>, the library and
+the database of calibrated cameras and lenses, by the lensfun project
+(<a href="https://github.com/lensfun/lensfun">github.com/lensfun/lensfun</a>).</li>
+<li>The GIMP 3 port and the GEGL filter: <a href="https://github.com/sandbranch">sandbranch</a>.</li>
+</ul>
+
+<p>GIMP-Lensfun is licensed under the GPL, version 3 or later
+(<a href="https://github.com/sandbranch/gimp-lensfun/blob/gimp3/LICENSE.txt">LICENSE.txt</a>).
+Lensfun is LGPL 3; its database is CC BY-SA 3.0.</p>
+
+<p class="links">
+<a href="https://github.com/sandbranch/gimp-lensfun">Source code</a>
+<a href="https://github.com/sandbranch/gimp-lensfun/issues">Report a problem</a>
+<a href="https://github.com/sandbranch/gimp-lensfun/releases">Releases</a>
+</p>
+</section>
+
+</main>
+
+<footer>
+<p>sandbranch/gimp-lensfun &middot; the GIMP 3 port of Sebastian Kraft's GimpLensfun</p>
+</footer>
+
+</div>
+
+<script>
+// grid: drag the split between the straight and the corrected grid
+(function () {
+  var fig = document.getElementById('gridwipe');
+  var range = fig.querySelector('input');
+  function set() {
+    fig.style.setProperty('--split', range.value + '%');
+  }
+  range.addEventListener('input', set);
+  set();
+}());
+// photo: hover shows the corrected one, as on the 2010 page; tap toggles
+(function () {
+  var btn = document.querySelector('#beach .swap-frame');
+  btn.addEventListener('click', function () {
+    var on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}());
+</script>
+</body>
+</html>
