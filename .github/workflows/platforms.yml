@@ -36,10 +36,10 @@ jobs:
           meson setup build --buildtype=release \
             -Dbundled_lensfun=enabled -Dgegl_op=enabled \
             -Dplugindir="$stage/GIMP/3.2/plug-ins" \
-            -Dmoduledir="$stage/gegl-0.4/plug-ins"
+            -Dmoduledir="$stage/gegl-0.4/plug-ins/gimp-lensfun"
           ninja -C build install
           find stage -type f -not -path '*lensfun-db*'
-          for f in stage/GIMP/3.2/plug-ins/gimp-lensfun/*.exe stage/gegl-0.4/plug-ins/*.dll; do
+          for f in stage/GIMP/3.2/plug-ins/gimp-lensfun/*.exe stage/gegl-0.4/plug-ins/gimp-lensfun/*.dll; do
             echo "== $f"; objdump -p "$f" | grep 'DLL Name'
           done
 
@@ -72,8 +72,9 @@ jobs:
           name: windows-stage
           path: stage
 
-  # first look at what the official macOS app offers to build against
-  macos-explore:
+  # built against GIMP.app itself: the app carries the headers, the
+  # libraries and relocatable .pc files of GIMP, GEGL, GTK and the rest
+  macos:
     strategy:
       fail-fast: false
       matrix:
@@ -81,23 +82,50 @@ jobs:
           - {runner: macos-15, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Look inside GIMP.app
+      - uses: actions/checkout@v5
+
+      - name: Install the official GIMP
         run: |
           curl -sLO "https://download.gimp.org/gimp/v3.2/macos/gimp-$GIMP_VERSION-${{ matrix.arch }}.dmg"
           yes | hdiutil attach -nobrowse -noverify -noautoopen -mountpoint /Volumes/gimp "gimp-$GIMP_VERSION-${{ matrix.arch }}.dmg" >/dev/null
-          app=$(ls -d /Volumes/gimp/*.app | head -1); echo "app: $app"
-          c="$app/Contents"
-          ls "$c/lib" | head -120
-          ls "$c/lib/pkgconfig" 2>&1 | head -60
-          ls "$c/include" 2>&1
-          ls "$c/lib/gimp/3.0" "$c/lib/gimp/3.0/plug-ins" 2>&1 | head -20
-          head -20 "$c/lib/pkgconfig/gimp-3.0.pc" 2>&1
-          p="$c/lib/gimp/3.0/plug-ins/file-png/file-png"; echo "plug-in: $p"
-          otool -L "$p" 2>&1 | head; otool -l "$p" | grep -A3 LC_RPATH
-          otool -L "$c/lib/libgimp-3.0.0.dylib" 2>&1 | head -30
-          otool -D "$c/lib/libgimp-3.0.0.dylib" 2>&1
-          ls "$c/lib/gegl-0.4" 2>&1 | head
-                    cat "$c/lib/pkgconfig/gimpui-3.0.pc" 2>&1 | head -20
-          brew info --json=v2 gegl babl gtk+3 gexiv2 2>/dev/null | python3 -c 'import sys,json;[print(f["name"],f["versions"]["stable"]) for f in json.load(sys.stdin)["formulae"]]'
+          cp -R /Volumes/gimp/GIMP.app /Applications/
+          hdiutil detach /Volumes/gimp >/dev/null
+          brew install meson ninja pkgconf cmake 2>&1 | tail -2
+
+      - name: Build
+        run: |
+          app=/Applications/GIMP.app/Contents
+          export PKG_CONFIG_PATH=$app/lib/pkgconfig
+          stage=$PWD/stage
+          # the plug-in and the filter find GIMP's libraries in the app
+          meson setup build --buildtype=release \
+            -Dbundled_lensfun=enabled -Dgegl_op=enabled \
+            -Dplugindir="$stage/Library/Application Support/GIMP/3.2/plug-ins" \
+            -Dmoduledir="$stage/.local/share/gegl-0.4/plug-ins/gimp-lensfun" \
+            -Dcpp_link_args="-Wl,-rpath,$app/lib" \
+            -Dc_link_args="-Wl,-rpath,$app/lib"
+          ninja -C build install
+          find stage -type f -not -path '*lensfun-db*'
+          for f in "$stage/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun/gimp-lensfun" "$stage"/.local/share/gegl-0.4/plug-ins/gimp-lensfun/*.dylib; do
+            echo "== $f"; lipo -archs "$f"; otool -L "$f"; otool -l "$f" | grep -A2 LC_RPATH
+          done
+
+      - name: Check in the official GIMP
+        run: |
+          # where a user puts it
+          mkdir -p "$HOME/Library/Application Support/GIMP/3.2/plug-ins" "$HOME/.local/share/gegl-0.4/plug-ins"
+          cp -R "stage/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun" "$HOME/Library/Application Support/GIMP/3.2/plug-ins/"
+          cp -R stage/.local/share/gegl-0.4/plug-ins/* "$HOME/.local/share/gegl-0.4/plug-ins/"
+          out=$(/Applications/GIMP.app/Contents/MacOS/gimp-console-3.2 -i --batch-interpreter python-fu-eval \
+                -b "exec(open('$PWD/tests/platform-check.py').read())" --quit 2>&1)
+          echo "$out"
+          echo "$out" | grep -q 'PLATFORM-CHECK OK'
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: macos-${{ matrix.arch }}-stage
+          path: stage
+          include-hidden-files: true

@@ -99,6 +99,8 @@ if not get_option('gegl_op').disabled()
     'src/correct.cpp',
     'src/lensdb.cpp',
     name_prefix: '',
+    # GEGL on macOS loads only .dylib files as operations
+    name_suffix: host_machine.system() == 'darwin' ? 'dylib' : [],
     include_directories: include_directories('src', 'gegl'),
     dependencies: [gegl_dep, lensfun_dep],
     cpp_args: [
