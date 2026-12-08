@@ -1,47 +1,60 @@
 # Windows and macOS builds of the plug-in and lensfun:correct, made on
-# GitHub's machines and checked there inside the official GIMP 3.2
-# installer / app (tests/platform-check.py). The Linux build is made by
-# gimp-devtools/release.sh.
+# GitHub's machines: built, packed (gimp-devtools/ci/pack.sh), installed
+# from the package the way its INSTALL.txt says, and checked inside the
+# official GIMP (tests/platform-check.py). The packages are the
+# artifacts release-<os>-<arch>; gimp-devtools/release.sh fetch puts them
+# into the release next to the Linux build.
 name: Windows and macOS builds
 
 on:
   push:
-    branches: [ci-platforms]
+    branches: [gimp3, ci-platforms]
     tags: ['lensfun-gimp3-*']
   workflow_dispatch:
 
 env:
   GIMP_VERSION: 3.2.8
+  REPO: gimp-lensfun
 
 jobs:
   windows:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the toolchain of GIMP's own Windows installer (GIMP's
+          # build/windows/1_build-deps-msys2.ps1: CLANG64, CLANGARM64)
+          - {runner: windows-latest, arch: x86_64, msystem: CLANG64}
+          - {runner: windows-11-arm, arch: arm64, msystem: CLANGARM64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: sandbranch/gimp-devtools, path: devtools}
 
-      # the toolchain and libraries GIMP's own Windows installer is built
-      # with (build/windows/1_build-deps-msys2.ps1 in GIMP: MSYS2 CLANG64)
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: CLANG64
+          msystem: ${{ matrix.msystem }}
           update: true
-          install: git
+          install: git zip
           pacboy: >-
             toolchain:p meson:p ninja:p cmake:p pkgconf:p gimp:p gexiv2:p
 
-      - name: Build
+      - name: Build and pack
         shell: msys2 {0}
         run: |
           stage=$(cygpath -m "$PWD/stage")
           meson setup build --buildtype=release \
             -Dbundled_lensfun=enabled -Dgegl_op=enabled \
-            -Dplugindir="$stage/GIMP/3.2/plug-ins" \
-            -Dmoduledir="$stage/gegl-0.4/plug-ins/gimp-lensfun"
-          ninja -C build install
-          find stage -type f -not -path '*lensfun-db*'
-          for f in stage/GIMP/3.2/plug-ins/gimp-lensfun/*.exe stage/gegl-0.4/plug-ins/gimp-lensfun/*.dll; do
+            -Dplugindir="$stage/AppData/Roaming/GIMP/3.2/plug-ins" \
+            -Dmoduledir="$stage/AppData/Local/gegl-0.4/plug-ins/gimp-lensfun"
+          meson install -C build --strip
+          for f in stage/AppData/Roaming/GIMP/3.2/plug-ins/gimp-lensfun/*.exe stage/AppData/Local/gegl-0.4/plug-ins/gimp-lensfun/*.dll; do
             echo "== $f"; objdump -p "$f" | grep 'DLL Name'
           done
+          git config --global --add safe.directory '*'
+          bash devtools/ci/pack.sh $REPO windows ${{ matrix.arch }} . stage dist
 
       - name: Install the official GIMP
         shell: pwsh
@@ -49,17 +62,14 @@ jobs:
           $url = "https://download.gimp.org/gimp/v3.2/windows/gimp-$env:GIMP_VERSION-setup.exe"
           Invoke-WebRequest $url -OutFile gimp-setup.exe
           Start-Process -Wait -FilePath .\gimp-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ALLUSERS','/DIR=C:\GIMP'
-          Get-ChildItem C:\GIMP\bin -Filter 'gimp*.exe' | Select-Object Name
+          Get-ChildItem C:\GIMP\bin -Filter 'gimp-console*.exe' | Select-Object Name
 
-      - name: Check in the official GIMP
+      - name: Install the package as INSTALL.txt says, and check
         shell: pwsh
         run: |
-          # where a user puts it: %APPDATA%\GIMP\3.2\plug-ins and
-          # %LOCALAPPDATA%\gegl-0.4\plug-ins (GLib's user data folder)
-          New-Item -ItemType Directory -Force "$env:APPDATA\GIMP\3.2\plug-ins", "$env:LOCALAPPDATA\gegl-0.4" | Out-Null
-          Copy-Item -Recurse stage\GIMP\3.2\plug-ins\gimp-lensfun "$env:APPDATA\GIMP\3.2\plug-ins\"
-          Copy-Item -Recurse -Force stage\gegl-0.4\* "$env:LOCALAPPDATA\gegl-0.4\"
-          # the check must not see the build's MSYS2 libraries
+          $zip = (Get-ChildItem dist\*.zip).FullName
+          Expand-Archive $zip -DestinationPath $HOME -Force
+          # nothing of the build machine: only Windows and GIMP
           $env:PATH = "C:\Windows\system32;C:\Windows"
           $check = (Resolve-Path tests\platform-check.py).Path -replace '\\','/'
           $out = & C:\GIMP\bin\gimp-console-3.2.exe -i --batch-interpreter python-fu-eval -b "exec(open('$check').read())" --quit 2>&1 | Out-String
@@ -67,10 +77,9 @@ jobs:
           if ($out -notmatch 'PLATFORM-CHECK OK') { exit 1 }
 
       - uses: actions/upload-artifact@v5
-        if: always()
         with:
-          name: windows-stage
-          path: stage
+          name: release-windows-${{ matrix.arch }}
+          path: dist/*
 
   # built against GIMP.app itself: the app carries the headers, the
   # libraries and relocatable .pc files of GIMP, GEGL, GTK and the rest
@@ -85,6 +94,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: sandbranch/gimp-devtools, path: devtools}
 
       - name: Install the official GIMP
         run: |
@@ -94,7 +105,7 @@ jobs:
           hdiutil detach /Volumes/gimp >/dev/null
           brew install meson ninja pkgconf cmake 2>&1 | tail -2
 
-      - name: Build
+      - name: Build and pack
         run: |
           app=/Applications/GIMP.app/Contents
           export PKG_CONFIG_PATH=$app/lib/pkgconfig
@@ -106,26 +117,30 @@ jobs:
             -Dmoduledir="$stage/.local/share/gegl-0.4/plug-ins/gimp-lensfun" \
             -Dcpp_link_args="-Wl,-rpath,$app/lib" \
             -Dc_link_args="-Wl,-rpath,$app/lib"
-          ninja -C build install
-          find stage -type f -not -path '*lensfun-db*'
+          meson install -C build
           for f in "$stage/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun/gimp-lensfun" "$stage"/.local/share/gegl-0.4/plug-ins/gimp-lensfun/*.dylib; do
-            echo "== $f"; lipo -archs "$f"; otool -L "$f"; otool -l "$f" | grep -A2 LC_RPATH
+            echo "== $f"; lipo -archs "$f"; otool -L "$f"; codesign -dv "$f" 2>&1 | grep -i signature
           done
+          bash devtools/ci/pack.sh $REPO macos ${{ matrix.arch }} . stage dist
 
-      - name: Check in the official GIMP
+      - name: Install the package as INSTALL.txt says, and check
         run: |
-          # where a user puts it
-          mkdir -p "$HOME/Library/Application Support/GIMP/3.2/plug-ins" "$HOME/.local/share/gegl-0.4/plug-ins"
-          cp -R "stage/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun" "$HOME/Library/Application Support/GIMP/3.2/plug-ins/"
-          cp -R stage/.local/share/gegl-0.4/plug-ins/* "$HOME/.local/share/gegl-0.4/plug-ins/"
+          tgz=$(ls "$PWD"/dist/*.tar.gz)
+          # as if downloaded with a browser
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" "$tgz"
+          tar -xzf "$tgz" -C ~
+          f="$HOME/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun/gimp-lensfun"
+          echo "quarantine after tar: $(xattr -p com.apple.quarantine "$f" 2>/dev/null || echo none)"
+          sed -n '/^Install/,/^Then start/p' "$HOME/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun/INSTALL.txt" |
+            grep '^    xattr ' | sed 's/^    //' > unquarantine.sh
+          cat unquarantine.sh; sh unquarantine.sh
+          echo "quarantine after xattr: $(xattr -p com.apple.quarantine "$f" 2>/dev/null || echo none)"
           out=$(/Applications/GIMP.app/Contents/MacOS/gimp-console-3.2 -i --batch-interpreter python-fu-eval \
                 -b "exec(open('$PWD/tests/platform-check.py').read())" --quit 2>&1)
           echo "$out"
           echo "$out" | grep -q 'PLATFORM-CHECK OK'
 
       - uses: actions/upload-artifact@v5
-        if: always()
         with:
-          name: macos-${{ matrix.arch }}-stage
-          path: stage
-          include-hidden-files: true
+          name: release-macos-${{ matrix.arch }}
+          path: dist/*
