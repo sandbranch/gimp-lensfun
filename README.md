@@ -9,6 +9,11 @@ This is the GIMP 3 version of Sebastian Kraft's
 for GIMP 2.x. Please report problems with it at
 https://github.com/sandbranch/gimp-lensfun/issues.
 
+Its releases are named `lensfun-gimp3-<version>`, and the version goes on
+from the original's last release, 0.2.4: the first is lensfun-gimp3-0.3.0.
+The name says it is the GIMP 3 port, so it is never mistaken for a release
+of the original project.
+
 ## Using it
 
 Filters > Enhance > Lens Correction (Lensfun)...
