@@ -17,7 +17,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # the toolchain and libraries GIMP's own Windows installer is built
       # with (build/windows/1_build-deps-msys2.ps1 in GIMP: MSYS2 CLANG64)
@@ -66,7 +66,7 @@ jobs:
           Write-Output $out
           if ($out -notmatch 'PLATFORM-CHECK OK') { exit 1 }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: windows-stage
@@ -74,7 +74,7 @@ jobs:
 
   # first look at what the official macOS app offers to build against
   macos-explore:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Look inside GIMP.app
         run: |

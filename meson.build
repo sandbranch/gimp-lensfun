@@ -5,6 +5,11 @@ project('gimp-lensfun', 'cpp',
   default_options: ['cpp_std=c++17', 'warning_level=1', 'buildtype=debugoptimized'],
 )
 
+# M_PI and the other constants of <cmath> on Windows
+if host_machine.system() == 'windows'
+  add_project_arguments('-D_USE_MATH_DEFINES', language: 'cpp')
+endif
+
 gimp_dep = dependency('gimp-3.0', version: '>= 3.0')
 gimpui_dep = dependency('gimpui-3.0', version: '>= 3.0')
 gegl_dep = dependency('gegl-0.4')
