@@ -44,6 +44,12 @@ if bundle
     'INSTALL_PYTHON_MODULE': false,
     'INSTALL_HELPER_SCRIPTS': false,
   })
+  # on Windows lensfun's own regex (tre), linked in, rather than a
+  # regex.h a build machine may have (MSYS2's libsystre), whose DLL GIMP
+  # does not ship
+  if host_machine.system() == 'windows'
+    opts.add_cmake_defines({'HAVE_REGEX_H': false})
+  endif
   opts.set_install(false)
   lensfun_sub = cmake.subproject('lensfun', options: opts)
   lensfun_dep = [lensfun_sub.dependency('lensfun'),

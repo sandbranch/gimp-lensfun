@@ -75,11 +75,12 @@ jobs:
   # first look at what the official macOS app offers to build against
   macos-explore:
     runs-on: macos-latest
+    timeout-minutes: 10
     steps:
       - name: Look inside GIMP.app
         run: |
           curl -sLO "https://download.gimp.org/gimp/v3.2/macos/gimp-$GIMP_VERSION-arm64.dmg"
-          hdiutil attach -nobrowse -mountpoint /Volumes/gimp "gimp-$GIMP_VERSION-arm64.dmg" >/dev/null
+          yes | hdiutil attach -nobrowse -noverify -noautoopen -mountpoint /Volumes/gimp "gimp-$GIMP_VERSION-arm64.dmg" >/dev/null
           app=$(ls -d /Volumes/gimp/*.app | head -1); echo "app: $app"
           c="$app/Contents"
           ls "$c/lib" | head -120
@@ -92,6 +93,5 @@ jobs:
           otool -L "$c/lib/libgimp-3.0.0.dylib" 2>&1 | head -30
           otool -D "$c/lib/libgimp-3.0.0.dylib" 2>&1
           ls "$c/lib/gegl-0.4" 2>&1 | head
-          "$c/MacOS/gimptool-3.2" --version 2>&1 || true
-          "$c/MacOS/gimptool-3.2" --cflags 2>&1 || true
+                    cat "$c/lib/pkgconfig/gimpui-3.0.pc" 2>&1 | head -20
           brew info --json=v2 gegl babl gtk+3 gexiv2 2>/dev/null | python3 -c 'import sys,json;[print(f["name"],f["versions"]["stable"]) for f in json.load(sys.stdin)["formulae"]]'
