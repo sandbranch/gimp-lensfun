@@ -78,26 +78,38 @@ def plugin():
     assert n > 1000, 'the plug-in did not correct the image'
 
 
-def operation():
-    assert Gegl.has_operation('lensfun:correct'), \
-        'lensfun:correct is not loaded'
-    rect = Gegl.Rectangle.new(0, 0, W, H)
+def new_image():
+    image = Gimp.Image.new_with_precision(W, H, Gimp.ImageBaseType.RGB,
+                                          Gimp.Precision.FLOAT_LINEAR)
+    layer = Gimp.Layer.new(image, 'photo', W, H, Gimp.ImageType.RGBA_IMAGE,
+                           100, Gimp.LayerMode.NORMAL)
+    image.insert_layer(layer, None, 0)
     before = grid()
-    buf = Gegl.Buffer.new('RGBA float', 0, 0, W, H)
-    buf.set(rect, 'RGBA float', before.tobytes())
-    graph = Gegl.Node()
-    src = graph.create_child('gegl:buffer-source')
-    src.set_property('buffer', buf)
-    op = graph.create_child('lensfun:correct')
+    buf = layer.get_buffer()
+    buf.set(Gegl.Rectangle.new(0, 0, W, H), 'RGBA float', before.tobytes())
+    buf.flush()
+    return image, layer, before
+
+
+def read(layer):
+    return array.array('f', bytes(layer.get_buffer().get(
+        Gegl.Rectangle.new(0, 0, W, H), 1.0, 'RGBA float',
+        Gegl.AbyssPolicy.NONE)))
+
+
+def operation():
+    # the way a user gets it: GIMP itself applies lensfun:correct to a
+    # layer (GIMP loads the GEGL operations, not this script's process)
+    image, layer, before = new_image()
+    flt = Gimp.DrawableFilter.new(layer, 'lensfun:correct', 'lensfun')
+    assert flt is not None, 'GIMP does not know lensfun:correct'
+    config = flt.get_config()
     for key, value in dict(camera_maker='Nikon', camera_model='D90',
                            lens_model=LENS, focal_length=18.0).items():
-        op.set_property(key, value)
-    src.connect_to('output', op, 'input')
-    out = Gegl.Buffer.new('RGBA float', 0, 0, W, H)
-    op.blit_buffer(out, rect, 0, Gegl.AbyssPolicy.NONE)
-    after = array.array('f', bytes(out.get(rect, 1.0, 'RGBA float',
-                                           Gegl.AbyssPolicy.NONE)))
-    n = changed(before, after)
+        config.set_property(key.replace('_', '-'), value)
+    flt.update()
+    layer.merge_filter(flt)
+    n = changed(before, read(layer))
     print('    lensfun:correct changed %d values' % n)
     # without its database it passes the image through unchanged
     assert n > 1000, 'lensfun:correct did not find its database'
