@@ -119,7 +119,7 @@ jobs:
             -Dc_link_args="-Wl,-rpath,$app/lib"
           meson install -C build
           for f in "$stage/Library/Application Support/GIMP/3.2/plug-ins/gimp-lensfun/gimp-lensfun" "$stage"/.local/share/gegl-0.4/plug-ins/gimp-lensfun/*.dylib; do
-            echo "== $f"; lipo -archs "$f"; otool -L "$f"; codesign -dv "$f" 2>&1 | grep -i signature
+            echo "== $f"; lipo -archs "$f"; otool -L "$f"; codesign -dv "$f" 2>&1 | grep -i signature || echo "not signed"
           done
           bash devtools/ci/pack.sh $REPO macos ${{ matrix.arch }} . stage dist
 
