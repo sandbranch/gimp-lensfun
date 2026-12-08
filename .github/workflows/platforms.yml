@@ -81,12 +81,17 @@ jobs:
           curl -sLO "https://download.gimp.org/gimp/v3.2/macos/gimp-$GIMP_VERSION-arm64.dmg"
           hdiutil attach -nobrowse -mountpoint /Volumes/gimp "gimp-$GIMP_VERSION-arm64.dmg" >/dev/null
           app=$(ls -d /Volumes/gimp/*.app | head -1); echo "app: $app"
-          ls "$app/Contents" "$app/Contents/MacOS" "$app/Contents/Resources"
-          ls "$app/Contents/Resources/lib" | head -80
-          ls "$app/Contents/Resources/lib/pkgconfig" 2>&1 | head
-          ls "$app/Contents/Resources/include" 2>&1 | head
-          p=$(find "$app/Contents/Resources/lib/gimp" -path '*plug-ins*' -type f -perm +111 | head -1); echo "plug-in: $p"
-          otool -L "$p"; otool -l "$p" | grep -A3 LC_RPATH
-          otool -L "$app/Contents/Resources/lib/libgimp-3.0.0.dylib" 2>&1 | head -30
-          find "$app" -name 'gimp-console*' -o -name 'python3*' -maxdepth 4 | head
+          c="$app/Contents"
+          ls "$c/lib" | head -120
+          ls "$c/lib/pkgconfig" 2>&1 | head -60
+          ls "$c/include" 2>&1
+          ls "$c/lib/gimp/3.0" "$c/lib/gimp/3.0/plug-ins" 2>&1 | head -20
+          head -20 "$c/lib/pkgconfig/gimp-3.0.pc" 2>&1
+          p="$c/lib/gimp/3.0/plug-ins/file-png/file-png"; echo "plug-in: $p"
+          otool -L "$p" 2>&1 | head; otool -l "$p" | grep -A3 LC_RPATH
+          otool -L "$c/lib/libgimp-3.0.0.dylib" 2>&1 | head -30
+          otool -D "$c/lib/libgimp-3.0.0.dylib" 2>&1
+          ls "$c/lib/gegl-0.4" 2>&1 | head
+          "$c/MacOS/gimptool-3.2" --version 2>&1 || true
+          "$c/MacOS/gimptool-3.2" --cflags 2>&1 || true
           brew info --json=v2 gegl babl gtk+3 gexiv2 2>/dev/null | python3 -c 'import sys,json;[print(f["name"],f["versions"]["stable"]) for f in json.load(sys.stdin)["formulae"]]'

@@ -48,6 +48,11 @@ if bundle
   lensfun_sub = cmake.subproject('lensfun', options: opts)
   lensfun_dep = [lensfun_sub.dependency('lensfun'),
                  dependency('glib-2.0')]
+  # where the system has no regex.h (Windows), lensfun brings its own,
+  # which a static lensfun needs linked in too
+  if 'tre_regex' in lensfun_sub.target_list()
+    lensfun_dep += lensfun_sub.dependency('tre_regex')
+  endif
 endif
 
 executable(meson.project_name(),
