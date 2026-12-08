@@ -148,10 +148,15 @@ apply, the target geometry and the interpolation, and
 <h2><span class="oc" aria-hidden="true"></span>Getting it</h2>
 
 <div class="status">
-  <p><b>Release 0.3.0 is being prepared</b> (a Linux x86_64 build for
-  the native GIMP 3.2). Until it is published on the
-  <a href="https://github.com/sandbranch/gimp-lensfun/releases">releases
-  page</a>, build it from source as below.</p>
+  <p><b>Download <a href="https://github.com/sandbranch/gimp-lensfun/releases/download/lensfun-gimp3-0.3.0/lensfun-gimp3-0.3.0-linux-x86_64.tar.gz">lensfun-gimp3-0.3.0-linux-x86_64.tar.gz</a></b>
+  (Linux x86_64, with the lens database;
+  <a href="https://github.com/sandbranch/gimp-lensfun/releases/download/lensfun-gimp3-0.3.0/SHA256SUMS">SHA256SUMS</a>,
+  <a href="https://github.com/sandbranch/gimp-lensfun/releases/tag/lensfun-gimp3-0.3.0">release notes</a>).
+  Extract it into your home folder and restart GIMP:</p>
+  <pre><code>tar -xzf lensfun-gimp3-0.3.0-linux-x86_64.tar.gz -C ~</code></pre>
+  <p>It was built on Ubuntu 26.04.1 LTS against GIMP 3.2.8 and GEGL
+  0.4.72, for the native GIMP (not the Flatpak or Snap), and checked only
+  there. On other systems, build it from source as below.</p>
 </div>
 
 <h3>Needs</h3>
@@ -241,7 +246,7 @@ works again, an experimental installer for GIMP 2.8 on Windows.</li>
 <li><time>2015-11-15</time> <b>v0.2.4</b>: basic non-interactive mode,
 no crash when the camera or lens is not in the database, makers outside
 the built-in list.</li>
-<li class="now"><time>2026</time> <b>0.3.0</b>, the GIMP 3 port (release coming): the
+<li class="now"><time>2026-12-08</time> <b>lensfun-gimp3-0.3.0</b>, the GIMP 3 port: the
 editable filter <code>lensfun:correct</code>, any image precision in
 linear light, Exif data from the image's metadata through GExiv2, all
 makers of the database, a preview of the whole layer, target geometry,
