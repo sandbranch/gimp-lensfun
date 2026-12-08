@@ -65,6 +65,22 @@ https://lensfun.github.io/db/version_1.tar.bz2; `lensfun-update-data` also
 writes a `timestamp.txt` there with the time stamp from
 https://lensfun.github.io/db/versions.json.
 
+## Download
+
+[lensfun-gimp3-0.3.0](https://github.com/sandbranch/gimp-lensfun/releases/tag/lensfun-gimp3-0.3.0)
+has a build for Linux x86_64,
+[`lensfun-gimp3-0.3.0-linux-x86_64.tar.gz`](https://github.com/sandbranch/gimp-lensfun/releases/download/lensfun-gimp3-0.3.0/lensfun-gimp3-0.3.0-linux-x86_64.tar.gz),
+with the lens database included. Extract it into your home folder and
+restart GIMP:
+
+```sh
+tar -xzf lensfun-gimp3-0.3.0-linux-x86_64.tar.gz -C ~
+```
+
+It was built on Ubuntu 26.04.1 LTS (x86_64) against GIMP 3.2.8 and GEGL
+0.4.72, for the native GIMP (not the Flatpak or Snap), and checked only
+there. On other systems, or to build it yourself, build from source as below.
+
 ## Building and installing
 
 Needs the native GIMP 3 with its development files, meson, ninja, a C++
