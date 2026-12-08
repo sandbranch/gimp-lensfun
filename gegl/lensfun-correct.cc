@@ -103,7 +103,11 @@ property_enum (interpolation, _("Interpolation"), LensfunInterpolation,
 #include "gegl-op.h"
 
 #include <cstring>
+#ifdef G_OS_WIN32
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 
 #include "correct.h"
 #include "lensdb.h"
@@ -119,16 +123,39 @@ static GMutex lookup_lock;
  * database (e.g. a binary release unpacked into the user's folders)
  * finds it; else the folder it was installed with. */
 static gchar *
-database_dir (void)
+module_path (void)
 {
+#ifdef G_OS_WIN32
+  HMODULE module = NULL;
+  wchar_t path[MAX_PATH];
+
+  if (GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                          GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          (LPCWSTR) (void *) module_path, &module) &&
+      GetModuleFileNameW (module, path, MAX_PATH) < MAX_PATH)
+    return g_utf16_to_utf8 ((const gunichar2 *) path, -1, NULL, NULL, NULL);
+  return NULL;
+#else
   Dl_info info;
 
-  if (dladdr ((void *) database_dir, &info) && info.dli_fname)
+  if (dladdr ((void *) module_path, &info) && info.dli_fname)
+    return g_strdup (info.dli_fname);
+  return NULL;
+#endif
+}
+
+static gchar *
+database_dir (void)
+{
+  gchar *path = module_path ();
+
+  if (path)
     {
-      gchar *dir    = g_path_get_dirname (info.dli_fname);
+      gchar *dir    = g_path_get_dirname (path);
       gchar *db_dir = g_build_filename (dir, "..", "lensfun-db", NULL);
 
       g_free (dir);
+      g_free (path);
       if (g_file_test (db_dir, G_FILE_TEST_IS_DIR))
         return db_dir;
       g_free (db_dir);

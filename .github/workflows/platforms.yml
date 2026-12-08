@@ -1,0 +1,92 @@
+# Windows and macOS builds of the plug-in and lensfun:correct, made on
+# GitHub's machines and checked there inside the official GIMP 3.2
+# installer / app (tests/platform-check.py). The Linux build is made by
+# gimp-devtools/release.sh.
+name: Windows and macOS builds
+
+on:
+  push:
+    branches: [ci-platforms]
+    tags: ['lensfun-gimp3-*']
+  workflow_dispatch:
+
+env:
+  GIMP_VERSION: 3.2.8
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # the toolchain and libraries GIMP's own Windows installer is built
+      # with (build/windows/1_build-deps-msys2.ps1 in GIMP: MSYS2 CLANG64)
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: git
+          pacboy: >-
+            toolchain:p meson:p ninja:p cmake:p pkgconf:p gimp:p gexiv2:p
+
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          stage=$(cygpath -m "$PWD/stage")
+          meson setup build --buildtype=release \
+            -Dbundled_lensfun=enabled -Dgegl_op=enabled \
+            -Dplugindir="$stage/GIMP/3.2/plug-ins" \
+            -Dmoduledir="$stage/gegl-0.4/plug-ins"
+          ninja -C build install
+          find stage -type f -not -path '*lensfun-db*'
+          for f in stage/GIMP/3.2/plug-ins/gimp-lensfun/*.exe stage/gegl-0.4/plug-ins/*.dll; do
+            echo "== $f"; objdump -p "$f" | grep 'DLL Name'
+          done
+
+      - name: Install the official GIMP
+        shell: pwsh
+        run: |
+          $url = "https://download.gimp.org/gimp/v3.2/windows/gimp-$env:GIMP_VERSION-setup.exe"
+          Invoke-WebRequest $url -OutFile gimp-setup.exe
+          Start-Process -Wait -FilePath .\gimp-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ALLUSERS','/DIR=C:\GIMP'
+          Get-ChildItem C:\GIMP\bin -Filter 'gimp*.exe' | Select-Object Name
+
+      - name: Check in the official GIMP
+        shell: pwsh
+        run: |
+          # where a user puts it: %APPDATA%\GIMP\3.2\plug-ins and
+          # %LOCALAPPDATA%\gegl-0.4\plug-ins (GLib's user data folder)
+          New-Item -ItemType Directory -Force "$env:APPDATA\GIMP\3.2\plug-ins", "$env:LOCALAPPDATA\gegl-0.4" | Out-Null
+          Copy-Item -Recurse stage\GIMP\3.2\plug-ins\gimp-lensfun "$env:APPDATA\GIMP\3.2\plug-ins\"
+          Copy-Item -Recurse -Force stage\gegl-0.4\* "$env:LOCALAPPDATA\gegl-0.4\"
+          # the check must not see the build's MSYS2 libraries
+          $env:PATH = "C:\Windows\system32;C:\Windows"
+          $check = (Resolve-Path tests\platform-check.py).Path -replace '\\','/'
+          $out = & C:\GIMP\bin\gimp-console-3.2.exe -i --batch-interpreter python-fu-eval -b "exec(open('$check').read())" --quit 2>&1 | Out-String
+          Write-Output $out
+          if ($out -notmatch 'PLATFORM-CHECK OK') { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-stage
+          path: stage
+
+  # first look at what the official macOS app offers to build against
+  macos-explore:
+    runs-on: macos-14
+    steps:
+      - name: Look inside GIMP.app
+        run: |
+          curl -sLO "https://download.gimp.org/gimp/v3.2/macos/gimp-$GIMP_VERSION-arm64.dmg"
+          hdiutil attach -nobrowse -mountpoint /Volumes/gimp "gimp-$GIMP_VERSION-arm64.dmg" >/dev/null
+          app=$(ls -d /Volumes/gimp/*.app | head -1); echo "app: $app"
+          ls "$app/Contents" "$app/Contents/MacOS" "$app/Contents/Resources"
+          ls "$app/Contents/Resources/lib" | head -80
+          ls "$app/Contents/Resources/lib/pkgconfig" 2>&1 | head
+          ls "$app/Contents/Resources/include" 2>&1 | head
+          p=$(find "$app/Contents/Resources/lib/gimp" -path '*plug-ins*' -type f -perm +111 | head -1); echo "plug-in: $p"
+          otool -L "$p"; otool -l "$p" | grep -A3 LC_RPATH
+          otool -L "$app/Contents/Resources/lib/libgimp-3.0.0.dylib" 2>&1 | head -30
+          find "$app" -name 'gimp-console*' -o -name 'python3*' -maxdepth 4 | head
+          brew info --json=v2 gegl babl gtk+3 gexiv2 2>/dev/null | python3 -c 'import sys,json;[print(f["name"],f["versions"]["stable"]) for f in json.load(sys.stdin)["formulae"]]'
